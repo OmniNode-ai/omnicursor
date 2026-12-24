@@ -8,6 +8,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main]
   # Fork PRs need a maintainer's "Approve and run" before Actions execute, and
   # that has never been granted — so as of #8 this workflow had ZERO runs in the
@@ -39,6 +40,7 @@ jobs:
   # Pre-existing job: ruff + pytest + skill-compliance coverage
   # (+ ruff format, ported from omniclaude).
   lint-and-test:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -82,6 +84,7 @@ jobs:
 
   # Type check, ported from omniclaude (mypy config in pyproject.toml).
   typecheck:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -107,6 +110,7 @@ jobs:
   # (OMN-13944 analog — Jonah's PR-#4 follow-up), stdlib-only hook imports,
   # shell hygiene.
   plugin-gates:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -144,6 +148,7 @@ jobs:
   # Security scans, ported from omniclaude's fork-safe zone (bandit +
   # detect-secrets with a content-addressed baseline compare).
   security:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -204,6 +209,7 @@ jobs:
   # can be enabled later if the team wants it (omniclaude runs hosted lychee
   # with an exclude list).
   links:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -230,6 +236,7 @@ jobs:
   # that silently skip when siblings are absent — actually run. Tokenless
   # (all three repos are public), so fork-safe.
   sibling-drift:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -301,6 +308,13 @@ jobs:
     if: always()
 
     steps:
+      - name: Refuse a draft
+        id: draft-refusal
+        if: github.event.pull_request.draft
+        run: |
+          echo "::error::This pull request is a draft. Mark it ready for review to run the tests."
+          exit 1
+
       - name: Verify all gates passed
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
